@@ -52,3 +52,8 @@ Several scripts are interactive. Keep a terminal session open and read each prom
 ## Project status
 
 These scripts are maintained for personal use and may require changes for a different Debian release or server setup. The repository currently has no automated test suite. The 11-to-12 upgrade script is release-specific, the 12-to-13 upgrade script has not been tested in production and is used at the user's own risk, and the website maintenance script is explicitly marked untested.
+
+## D2 — AI-Augmented — daliascale.org
+
+AI intervenes in the creation of specific, small elements but doesn't change the meaning of the work.
+
