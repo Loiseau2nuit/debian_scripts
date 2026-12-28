@@ -1,6 +1,6 @@
 #!/bin/bash
 # Upgrade Debian 12 (Bookworm) to Debian 13 (Trixie).
-# This script has not been tested in production. Use it at your own risk.
+# This upgrade workflow is experimental. Use it at your own risk.
 # IT-Connect guide: https://www.it-connect.fr/linux-mise-a-niveau-de-debian-12-bookworm-vers-debian-13-trixie/
 # Debian release notes: https://www.debian.org/releases/trixie/release-notes/upgrading.html
 set -euo pipefail

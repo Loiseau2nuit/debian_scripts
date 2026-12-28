@@ -13,7 +13,7 @@ Some scripts install packages or change system configuration. Run only the scrip
 | `03_node_install_and_update.sh` | Checks for a Node.js update and can switch the `/opt/node` symlink to a downloaded release after SHA256 verification. | Review the paths and `MAIL_TO` setting at the top of the script. It expects Node.js to be installed under `/opt` and uses email notifications. |
 | `04_setup_zsh.sh` | Sets Zsh as the default shell and configures Oh My Zsh and aliases for the current user. | Optional. Run after `01_install_starter.sh`, as the target user, without `sudo`. |
 | `debian-dist-upgrade-11-12.sh` | Automates a Debian 11 (Bullseye) to Debian 12 (Bookworm) upgrade and reboots the server. | Legacy, release-specific script. Run only on Debian 11 after reviewing its commands and preparing a recovery plan. |
-| `debian-dist-upgrade-12-13.sh` | Guides a Debian 12 (Bookworm) to Debian 13 (Trixie) upgrade through backup, package review, APT source migration, reboots, and cleanup. | Not tested in production; use at your own risk. Run as root. It saves its phase under `/var/lib` and must be run again after each reboot. Review third-party repository support and Debian's release notes before starting. |
+| `debian-dist-upgrade-12-13.sh` | Guides a Debian 12 (Bookworm) to Debian 13 (Trixie) upgrade through backup, package review, APT source migration, reboots, and cleanup. | Experimental; use at your own risk. Run as root. It saves its phase under `/var/lib` and must be run again after each reboot. Review third-party repository support and Debian's release notes before starting. |
 | `20_easy_websites_maintenance.sh` | Intended to back up websites and create test clones with a database and Nginx configuration. | Marked **untested** in the script. Do not use on production systems. It assumes an Nginx layout with `sites-available` and `sites-enabled`. |
 
 The Debian 12 to 13 upgrade workflow follows the [IT-Connect guide](https://www.it-connect.fr/linux-mise-a-niveau-de-debian-12-bookworm-vers-debian-13-trixie/) and the [official Debian release notes](https://www.debian.org/releases/trixie/release-notes/upgrading.html).
@@ -51,7 +51,7 @@ Several scripts are interactive. Keep a terminal session open and read each prom
 
 ## Project status
 
-These scripts are maintained for personal use and may require changes for a different Debian release or server setup. The repository currently has no automated test suite. The 11-to-12 upgrade script is release-specific, the 12-to-13 upgrade script has not been tested in production and is used at the user's own risk, and the website maintenance script is explicitly marked untested.
+These scripts are maintained for personal use and may require changes for a different Debian release or server setup. The repository currently has no automated test suite. The 11-to-12 upgrade script is release-specific, the 12-to-13 upgrade script is experimental and used at the user's own risk, and the website maintenance script is explicitly marked untested.
 
 ## D2 — AI-Augmented — daliascale.org
 
