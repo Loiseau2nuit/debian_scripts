@@ -60,6 +60,10 @@ show_pre_upgrade_checks() {
     echo "Configured APT source files:"
     grep -RInE '^[[:space:]]*(deb[[:space:]]|URIs:|Suites:)' \
         /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true
+
+    echo
+    echo "Installed Linux kernel packages (check that a suitable kernel metapackage is present):"
+    dpkg -l 'linux-image*' | awk '$1 == "ii" { print $2, $3 }'
 }
 
 configure_remote_backup() {
@@ -229,9 +233,9 @@ EOF
 
     echo "Updating the current Debian 12 system. Review the simulated package changes before proceeding."
     apt-get update
-    apt-get -s dist-upgrade --autoremove
-    confirm "Proceed with the Debian 12 package upgrade?"
-    apt-get dist-upgrade --autoremove -y
+    apt-get -s dist-upgrade
+    confirm "Proceed with the Debian 12 package upgrade? Review removals, especially linux-image, grub, and shim packages."
+    apt-get dist-upgrade -y
 
     write_phase "switch-sources"
     reboot_for_next_phase
@@ -332,11 +336,19 @@ switch_sources_to_trixie() {
 upgrade_to_trixie() {
     require_release "12" "bookworm"
 
-    echo "Refreshing package lists for Debian 13 and reviewing the proposed upgrade."
+    echo "Debian recommends a minimal package upgrade before the full distribution upgrade."
+    confirm "Have you confirmed that a suitable Debian kernel metapackage is installed, or that this VM intentionally uses a custom kernel?"
+
+    echo "Refreshing package lists for Debian 13 and reviewing the minimal upgrade."
     apt-get update
-    apt-get -s dist-upgrade --autoremove
-    confirm "Proceed with the Debian 12 to Debian 13 package upgrade?"
-    apt-get dist-upgrade --autoremove -y
+    apt-get -s upgrade
+    confirm "Proceed with the minimal Debian 13 package upgrade? Review removals, especially linux-image, grub, and shim packages."
+    apt-get upgrade -y
+
+    echo "Reviewing the full Debian 13 distribution upgrade."
+    apt-get -s dist-upgrade
+    confirm "Proceed with the full Debian 12 to Debian 13 upgrade? Review removals, especially linux-image, grub, and shim packages."
+    apt-get dist-upgrade -y
 
     write_phase "verify-trixie"
     reboot_for_next_phase
@@ -346,7 +358,10 @@ cleanup_trixie() {
     require_release "13" "trixie"
 
     echo "Debian 13 is detected. Review each cleanup action before confirming it."
-    apt-get autoremove --purge
+    echo "Simulating removal of automatically installed packages that are no longer needed:"
+    apt-get -s autoremove --purge
+    confirm "Proceed with the autoremove and purge plan shown above? Review kernel and bootloader packages carefully."
+    apt-get autoremove --purge -y
 
     echo "Simulating removal of packages no longer available from configured repositories:"
     apt-get -s purge '~o'
