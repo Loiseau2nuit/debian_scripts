@@ -241,6 +241,10 @@ switch_sources_to_trixie() {
     local timestamp
     local source_backup
     local source_file
+    local backup_directory
+    local backup_mode
+    local backup_work_dir=""
+    local source_backup_name
     local found_bookworm=0
     local source_files=(/etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources)
 
@@ -263,7 +267,30 @@ switch_sources_to_trixie() {
     fi
 
     timestamp="$(date +%F_%H-%M-%S)"
-    source_backup="/root/apt-sources-before-trixie-${timestamp}"
+    source_backup_name="apt-sources-before-trixie-${timestamp}"
+    read -rp "APT sources backup destination: 1) local directory 2) remote server via rsync over SSH [1]: " backup_mode
+    backup_mode="${backup_mode:-1}"
+
+    case "${backup_mode}" in
+        1)
+            read -rp "Local directory for the APT sources backup (absolute path): " backup_directory
+            if [[ "${backup_directory}" != /* ]]; then
+                echo "The local backup directory must be an absolute path." >&2
+                exit 1
+            fi
+            source_backup="${backup_directory%/}/${source_backup_name}"
+            ;;
+        2)
+            configure_remote_backup
+            backup_work_dir="$(mktemp -d /var/tmp/debian-dist-upgrade-12-13.XXXXXX)"
+            source_backup="${backup_work_dir}/${source_backup_name}"
+            ;;
+        *)
+            echo "Choose backup destination 1 or 2." >&2
+            exit 1
+            ;;
+    esac
+
     mkdir -p "${source_backup}"
     if [ -f /etc/apt/sources.list ]; then
         cp -a /etc/apt/sources.list "${source_backup}/"
@@ -271,7 +298,18 @@ switch_sources_to_trixie() {
     if [ -d /etc/apt/sources.list.d ]; then
         cp -a /etc/apt/sources.list.d "${source_backup}/"
     fi
-    echo "APT sources backed up to ${source_backup}."
+    if [ "${backup_mode}" = "2" ]; then
+        echo "Sending the APT sources backup to ${REMOTE_TARGET}:${REMOTE_DIRECTORY}/."
+        rsync -av --protect-args -e "${RSYNC_RSH}" -- \
+            "${source_backup}" "${REMOTE_TARGET}:${REMOTE_DIRECTORY}/"
+        ssh "${SSH_OPTIONS[@]}" "${REMOTE_TARGET}" \
+            "test -d '${REMOTE_DIRECTORY}/${source_backup_name}'"
+        echo "Remote APT sources backup verified at ${REMOTE_TARGET}:${REMOTE_DIRECTORY}/${source_backup_name}."
+        rm -rf -- "${backup_work_dir}"
+    else
+        echo "APT sources backed up to ${source_backup}."
+        confirm "Have you verified that the APT sources backup is accessible at this location?"
+    fi
 
     for source_file in "${source_files[@]}"; do
         if [ -f "${source_file}" ] && grep -q 'bookworm' "${source_file}"; then
