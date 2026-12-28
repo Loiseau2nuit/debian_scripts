@@ -62,14 +62,108 @@ show_pre_upgrade_checks() {
         /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true
 }
 
+configure_remote_backup() {
+    local auth_choice
+    local remote_check
+
+    read -rp "Remote SSH target (user@host): " REMOTE_TARGET
+    if [[ ! "${REMOTE_TARGET}" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$ ]]; then
+        echo "Enter a remote target in user@host form." >&2
+        exit 1
+    fi
+
+    read -rp "Remote backup directory (absolute path, without spaces; it will be created if needed): " REMOTE_DIRECTORY
+    if [[ ! "${REMOTE_DIRECTORY}" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+        echo "Enter an absolute directory using letters, numbers, dots, underscores, dashes, and slashes." >&2
+        exit 1
+    fi
+
+    read -rp "SSH port [22]: " SSH_PORT
+    SSH_PORT="${SSH_PORT:-22}"
+    if [[ ! "${SSH_PORT}" =~ ^[0-9]+$ ]]; then
+        echo "The SSH port must be a number between 1 and 65535." >&2
+        exit 1
+    fi
+    SSH_PORT="$((10#${SSH_PORT}))"
+    if (( SSH_PORT < 1 || SSH_PORT > 65535 )); then
+        echo "The SSH port must be a number between 1 and 65535." >&2
+        exit 1
+    fi
+
+    SSH_OPTIONS=(-p "${SSH_PORT}" -o ConnectTimeout=10)
+    read -rp "SSH authentication: 1) default SSH authentication 2) private key file [1]: " auth_choice
+    case "${auth_choice:-1}" in
+        1)
+            echo "SSH will handle agent, password, and passphrase prompts."
+            ;;
+        2)
+            read -rp "Private key file path (absolute path): " SSH_KEY_FILE
+            if [[ "${SSH_KEY_FILE}" != /* || ! -r "${SSH_KEY_FILE}" ]]; then
+                echo "The private key path must be absolute and readable by root." >&2
+                exit 1
+            fi
+            SSH_OPTIONS+=(-i "${SSH_KEY_FILE}" -o IdentitiesOnly=yes)
+            ;;
+        *)
+            echo "Choose authentication option 1 or 2." >&2
+            exit 1
+            ;;
+    esac
+
+    if ! command -v rsync >/dev/null 2>&1; then
+        echo "rsync is not installed on this server." >&2
+        exit 1
+    fi
+
+    echo "Checking SSH access and remote rsync, then creating the backup directory if needed."
+    remote_check="command -v rsync >/dev/null 2>&1 && mkdir -p '${REMOTE_DIRECTORY}'"
+    ssh "${SSH_OPTIONS[@]}" "${REMOTE_TARGET}" "${remote_check}"
+
+    RSYNC_RSH="ssh -p ${SSH_PORT}"
+    if [[ -n "${SSH_KEY_FILE:-}" ]]; then
+        local quoted_key_file
+        printf -v quoted_key_file '%q' "${SSH_KEY_FILE}"
+        RSYNC_RSH+=" -i ${quoted_key_file} -o IdentitiesOnly=yes"
+    fi
+}
+
 create_pre_upgrade_backup() {
     local timestamp
     local packages_file
     local backup_archive
+    local backup_directory
+    local backup_mode
+    local backup_work_dir=""
+    local archive_name
+    local packages_name
 
+    read -rp "Backup destination: 1) local directory 2) remote server via rsync over SSH [1]: " backup_mode
+    backup_mode="${backup_mode:-1}"
     timestamp="$(date +%F_%H-%M-%S)"
-    packages_file="/root/packages-before-upgrade-${timestamp}.list"
-    backup_archive="/root/backup-before-upgrade-${timestamp}.tar.gz"
+    packages_name="packages-before-upgrade-${timestamp}.list"
+
+    case "${backup_mode}" in
+        1)
+            read -rp "Local directory for the backup (absolute path): " backup_directory
+            if [[ "${backup_directory}" != /* ]]; then
+                echo "The local backup directory must be an absolute path." >&2
+                exit 1
+            fi
+            mkdir -p "${backup_directory}"
+            backup_archive="${backup_directory%/}/backup-before-upgrade-${timestamp}.tar.gz"
+            packages_file="${backup_directory%/}/${packages_name}"
+            ;;
+        2)
+            configure_remote_backup
+            backup_work_dir="$(mktemp -d /var/tmp/debian-dist-upgrade-12-13.XXXXXX)"
+            backup_archive="${backup_work_dir}/backup-before-upgrade-${timestamp}.tar.gz"
+            packages_file="${backup_work_dir}/${packages_name}"
+            ;;
+        *)
+            echo "Choose backup destination 1 or 2." >&2
+            exit 1
+            ;;
+    esac
 
     echo "Saving the package selection to ${packages_file}."
     dpkg --get-selections '*' > "${packages_file}"
@@ -84,8 +178,21 @@ create_pre_upgrade_backup() {
         --exclude="${backup_archive}" \
         /etc /home /root /var/spool/cron /var/lib/dpkg /var/lib/apt/extended_states
 
-    echo "Backup created. Copy it to another machine or external storage before continuing."
-    confirm "Have you verified and secured this backup outside this server?"
+    archive_name="$(basename "${backup_archive}")"
+    if [ "${backup_mode}" = "2" ]; then
+        echo "Sending the backup to ${REMOTE_TARGET}:${REMOTE_DIRECTORY}/."
+        rsync -av --protect-args -e "${RSYNC_RSH}" -- \
+            "${backup_archive}" "${packages_file}" "${REMOTE_TARGET}:${REMOTE_DIRECTORY}/"
+        ssh "${SSH_OPTIONS[@]}" "${REMOTE_TARGET}" \
+            "test -s '${REMOTE_DIRECTORY}/${archive_name}' && test -s '${REMOTE_DIRECTORY}/${packages_name}'"
+        echo "Remote backup and package list verified in ${REMOTE_TARGET}:${REMOTE_DIRECTORY}/."
+        rm -f -- "${packages_file}" "${backup_archive}"
+        rmdir "${backup_work_dir}"
+    else
+        echo "Backup created at ${backup_archive}. Review it before continuing."
+        echo "Package selection saved at ${packages_file}."
+        confirm "Have you verified that the backup is accessible at this location?"
+    fi
 }
 
 reboot_for_next_phase() {
