@@ -28,12 +28,15 @@ ${SUDO} apt-get update
 # Nginx + MariaDB
 ${SUDO} apt-get install -y nginx mariadb-server
 
+# Redis as a persistent object cache
+${SUDO} apt-get install -y redis-server redis-tools
+
 # PHP 8.6 : Active support 31 Dec. 2028 / Security support 31 Dec. 2031 
-${SUDO} apt-get install -y php8.6-cli php8.6-common php8.6-{apcu,bz2,curl,gd,imagick,imap,intl,ldap,mbstring,mysql,readline,snmp,soap,xml,xmlrpc,zip}    
+${SUDO} apt-get install -y php8.6-cli php8.6-common php8.6-{bz2,curl,gd,imagick,imap,intl,ldap,mbstring,mysql,readline,redis,snmp,soap,xml,xmlrpc,zip}    
 ${SUDO} apt-get install -y php8.6-fpm
 
 # PHP 8.5 : Active support 31 Dec. 2027 / Security support 31 Dec. 2029 
-${SUDO} apt-get install -y php8.5-cli php8.5-common php8.5-{apcu,bz2,curl,gd,imagick,imap,intl,ldap,mbstring,mysql,readline,snmp,soap,xml,xmlrpc,zip}    
+${SUDO} apt-get install -y php8.5-cli php8.5-common php8.5-{bz2,curl,gd,imagick,imap,intl,ldap,mbstring,mysql,readline,redis,snmp,soap,xml,xmlrpc,zip}    
 ${SUDO} apt-get install -y php8.5-fpm
 
 ## you can add other php versions, if needed :
