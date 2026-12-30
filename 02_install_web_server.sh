@@ -1,6 +1,6 @@
 #!/bin/bash
-# switching to https://packages.sury.org/ 
-# to get the latest possible nginx & php versions for debian
+# Base set of packages for a production-ready web server.
+# This script does not (yet) handle software configuration, which you will need to perform manually.
 #
 set -euo pipefail
 
@@ -49,11 +49,6 @@ ${SUDO} apt-get install -y php8.5-fpm
 #
 # cd /var/www/html/
 # ${SUDO} wget https://github.com/vrana/adminer/releases/download/v5.4.2/adminer-5.4.2.php -O adminer.php
-
-# then, to configure all that shit, just go to
-# https://www.geek17.com/fr/content/debian-11-bullseye-installer-et-configurer-la-derniere-version-de-php-8-fpm-avec-nginx-121
-# and follow instructions
-
 
 ## CERTBOT LET'S ENCRYPT
 # As we're installing a web server, we also presume that you'll want HTTPS
